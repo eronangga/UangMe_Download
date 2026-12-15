@@ -332,47 +332,56 @@ h1 {
 
 <script>
 (function () {
-    var GA4_ID = 'G-8ZPF1TYEET';
-
-    function sendGA4Event(eventName, params) {
+    // GA4 event tracking for Sanly campaign CTA buttons.
+    // Use listeners (not inline onclick) and send event before store navigation.
+    function sendGA4Event(eventName, params, callback) {
         if (typeof window.gtag !== 'function') {
-            console.error('[GA4] gtag unavailable; event not sent:', eventName);
+            if (typeof callback === 'function') callback();
             return;
         }
-
-        var eventPayload = Object.assign({}, params || {}, {
-            send_to: GA4_ID,
-            debug_mode: true
+        var payload = Object.assign({}, params || {}, {
+            transport_type: 'beacon'
         });
-
-        window.gtag('event', eventName, eventPayload);
-        console.log('[GA4] gtag event call:', eventName, eventPayload);
+        if (typeof callback === 'function') payload.event_callback = callback;
+        window.gtag('event', eventName, payload);
     }
 
-    document.addEventListener('click', function (event) {
-        var target = event.target;
-        if (!target || typeof target.closest !== 'function') return;
+    document.addEventListener('DOMContentLoaded', function () {
+        var storeLinks = document.querySelectorAll('a[data-ga4-store]');
+        storeLinks.forEach(function (link) {
+            link.addEventListener('click', function (event) {
+                event.preventDefault();
+                var store = link.getAttribute('data-ga4-store');
+                var destinationUrl = link.href;
+                var proceeded = false;
 
-        var link = target.closest('a[data-ga4-store], a[data-ga4-action="whatsapp_followup"]');
-        if (!link) return;
+                function proceedToStore() {
+                    if (proceeded) return;
+                    proceeded = true;
+                    window.location.assign(destinationUrl);
+                }
 
-        if (link.matches('a[data-ga4-action="whatsapp_followup"]')) {
-            sendGA4Event('whatsapp_followup_click', {
-                destination: 'whatsapp',
-                link_url: link.href,
-                link_text: (link.innerText || '').trim()
+                sendGA4Event('store_click', {
+                    destination_store: store,
+                    link_url: destinationUrl
+                }, proceedToStore);
+
+                // Safety fallback: never leave the user stuck on the landing page.
+                window.setTimeout(proceedToStore, 1200);
             });
-            return;
-        }
+        });
 
-        if (link.matches('a[data-ga4-store]')) {
-            sendGA4Event('store_click', {
-                destination_store: link.getAttribute('data-ga4-store'),
-                link_url: link.href,
-                link_text: (link.innerText || '').trim()
+        var whatsappLink = document.querySelector('a[data-ga4-action="whatsapp_followup"]');
+        if (whatsappLink) {
+            whatsappLink.addEventListener('click', function () {
+                // Keep the normal target=_blank WhatsApp behavior; beacon transports the event.
+                sendGA4Event('whatsapp_followup_click', {
+                    destination: 'whatsapp',
+                    link_url: whatsappLink.href
+                });
             });
         }
-    }, true);
+    });
 })();
 </script>
 
