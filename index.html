@@ -13,9 +13,7 @@
 window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
-gtag('config', 'G-8ZPF1TYEET', {
-  debug_mode: true
-});
+gtag('config', 'G-8ZPF1TYEET', { debug_mode: true });
 </script>
 
 <style>
@@ -334,63 +332,45 @@ h1 {
 
 <script>
 (function () {
-    // GA4 tracking for all CTAs. Listener is installed immediately.
-    var campaignParams = {
-        campaign_name: 'general_whatsapp',
-        campaign_source: 'whatsapp',
-        campaign_medium: 'direct'
-    };
+    var GA4_ID = 'G-8ZPF1TYEET';
 
-    function trackEvent(eventName, params, callback) {
+    function sendGA4Event(eventName, params) {
         if (typeof window.gtag !== 'function') {
-            console.warn('[GA4] gtag belum tersedia untuk event:', eventName);
-            if (typeof callback === 'function') callback();
-            return false;
+            console.error('[GA4] gtag unavailable; event not sent:', eventName);
+            return;
         }
-        var payload = Object.assign({}, campaignParams, params || {}, {
-            transport_type: 'beacon'
+
+        var eventPayload = Object.assign({}, params || {}, {
+            send_to: GA4_ID,
+            debug_mode: true
         });
-        if (typeof callback === 'function') payload.event_callback = callback;
-        window.gtag('event', eventName, payload);
-        console.log('[GA4] Event dikirim:', eventName, params || {});
-        return true;
+
+        window.gtag('event', eventName, eventPayload);
+        console.log('[GA4] gtag event call:', eventName, eventPayload);
     }
 
     document.addEventListener('click', function (event) {
         var target = event.target;
         if (!target || typeof target.closest !== 'function') return;
+
         var link = target.closest('a[data-ga4-store], a[data-ga4-action="whatsapp_followup"]');
         if (!link) return;
 
         if (link.matches('a[data-ga4-action="whatsapp_followup"]')) {
-            trackEvent('whatsapp_followup_click', {
+            sendGA4Event('whatsapp_followup_click', {
                 destination: 'whatsapp',
                 link_url: link.href,
                 link_text: (link.innerText || '').trim()
             });
-            return; // target=_blank stays intact
+            return;
         }
 
         if (link.matches('a[data-ga4-store]')) {
-            event.preventDefault();
-            var store = link.getAttribute('data-ga4-store');
-            var destinationUrl = link.href;
-            var navigated = false;
-
-            function proceedToStore() {
-                if (navigated) return;
-                navigated = true;
-                window.location.assign(destinationUrl);
-            }
-
-            trackEvent('store_click', {
-                destination_store: store,
-                link_url: destinationUrl,
+            sendGA4Event('store_click', {
+                destination_store: link.getAttribute('data-ga4-store'),
+                link_url: link.href,
                 link_text: (link.innerText || '').trim()
-            }, proceedToStore);
-
-            // Fallback in case GA4 callback does not fire.
-            window.setTimeout(proceedToStore, 900);
+            });
         }
     }, true);
 })();
