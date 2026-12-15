@@ -366,11 +366,32 @@ h1 {
         }
 
         if (link.matches('a[data-ga4-store]')) {
+            // Prevent immediate navigation so GA4 has time to send the event.
+            event.preventDefault();
+
+            if (link.dataset.ga4Sending === 'true') return;
+            link.dataset.ga4Sending = 'true';
+
+            var destinationUrl = link.href;
+            var hasNavigated = false;
+
+            function continueToStore() {
+                if (hasNavigated) return;
+                hasNavigated = true;
+                window.location.href = destinationUrl;
+            }
+
             sendGA4Event('store_click', {
                 destination_store: link.getAttribute('data-ga4-store'),
-                link_url: link.href,
-                link_text: (link.innerText || '').trim()
+                link_url: destinationUrl,
+                link_text: (link.innerText || '').trim(),
+                transport_type: 'beacon',
+                event_callback: continueToStore,
+                event_timeout: 1500
             });
+
+            // Fallback navigation if GA4 callback doesn't fire.
+            window.setTimeout(continueToStore, 1800);
         }
     }, true);
 })();
